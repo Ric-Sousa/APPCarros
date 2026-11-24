@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, Car, CheckCircle2, Image as ImageIcon, Loader2, Search } from "lucide-react";
-import { FUEL_TYPES } from "@shared/fuel";
+import { FUEL_TYPES, fuelLabel } from "@shared/fuel";
+import { plateEra } from "@shared/plates";
 import { BRAND } from "@shared/brand";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { VehicleImagePicker, type PickedPhoto } from "@/components/VehicleImagePicker";
 import { useToast } from "@/hooks/use-toast";
+import { useCatalogSuggestion } from "@/hooks/useVehicleSpecs";
+import DocumentScanButton, { type ScannedVehicle } from "@/components/DocumentScanButton";
 import { useConfig } from "@/hooks/useConfig";
 import { useAdaptiveUI, LEAD_DAYS } from "@/contexts/AdaptiveUIContext";
 import { ApiError, get, post } from "@/lib/apiUtils";
@@ -38,12 +41,16 @@ interface Draft {
   inspectionDue: string;
   iucDue: string;
   insuranceDue: string;
+  engineDisplacement: string;
+  powerKW: string;
+  powerCV: string;
   photo: PickedPhoto | null;
 }
 
 const EMPTY: Draft = {
   licensePlate: "", brand: "", model: "", year: "", currentMileage: "", registrationDate: "", fuelType: "",
-  vehicleCategory: "", iucCategory: "", inspectionDue: "", iucDue: "", insuranceDue: "", photo: null,
+  vehicleCategory: "", iucCategory: "", inspectionDue: "", iucDue: "", insuranceDue: "",
+  engineDisplacement: "", powerKW: "", powerCV: "", photo: null,
 };
 
 const STEPS = ["O seu veículo", "Confirmar", "Lembretes"];
@@ -68,6 +75,46 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
 
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const plateLookup = config?.features.plateLookup ?? false;
+  const era = draft.licensePlate.length === 8 ? plateEra(draft.licensePlate) : undefined;
+  const [scanned, setScanned] = useState(false);
+  const [fuelFromCatalog, setFuelFromCatalog] = useState(false);
+
+  // O documento é a fonte mais fiável: os valores lidos substituem o que estiver no formulário
+  const applyScan = (data: ScannedVehicle) => {
+    const str = (v: unknown) => (v === undefined || v === null ? undefined : String(v));
+    setDraft((d) => ({
+      ...d,
+      licensePlate: str(data.licensePlate) ?? d.licensePlate,
+      brand: str(data.brand) ?? d.brand,
+      model: str(data.model) ?? d.model,
+      year: str(data.year) ?? d.year,
+      registrationDate: str(data.registrationDate) ?? d.registrationDate,
+      fuelType: str(data.fuelType) ?? d.fuelType,
+      vehicleCategory: str(data.vehicleCategory) ?? d.vehicleCategory,
+      engineDisplacement: str(data.engineDisplacement) ?? d.engineDisplacement,
+      powerKW: str(data.powerKW) ?? d.powerKW,
+      powerCV: str(data.powerCV) ?? d.powerCV,
+    }));
+    setScanned(true);
+  };
+
+  // Escrito à mão: completa o que falta com os dados mais comuns de outros veículos iguais (nunca apaga nada)
+  const catalog = useCatalogSuggestion(draft.brand, draft.model, draft.year);
+  useEffect(() => {
+    if (!catalog) return;
+    setDraft((d) => {
+      const fill = (current: string, value: unknown) => current || (value === undefined || value === null ? "" : String(value));
+      if (!d.fuelType && catalog.fuelType) setFuelFromCatalog(true);
+      return {
+        ...d,
+        fuelType: fill(d.fuelType, catalog.fuelType),
+        engineDisplacement: fill(d.engineDisplacement, catalog.engineDisplacement),
+        powerKW: fill(d.powerKW, catalog.powerKW),
+        powerCV: fill(d.powerCV, catalog.powerCV),
+        vehicleCategory: fill(d.vehicleCategory, catalog.vehicleCategory),
+      };
+    });
+  }, [catalog]);
 
   // Ao avançar para "Confirmar", sugere IUC e inspeção a partir da data de matrícula (sem apagar o que já foi escrito)
   const goToConfirm = () => {
@@ -125,6 +172,9 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
       for (const key of ["registrationDate", "fuelType", "vehicleCategory", "iucCategory", "inspectionDue", "iucDue", "insuranceDue"] as const) {
         if (draft[key]) body[key] = draft[key];
       }
+      for (const key of ["engineDisplacement", "powerKW", "powerCV"] as const) {
+        if (Number(draft[key]) > 0) body[key] = Number(draft[key]);
+      }
       await post("/api/vehicles", body);
       await markOnboarded();
       ["/api/vehicles", "/api/stats", "/api/alerts"].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
@@ -168,6 +218,17 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
 
             {step === 0 && (
               <div className="space-y-4">
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
+                  <p className="text-sm font-medium text-foreground">A forma mais rápida</p>
+                  <p className="text-sm text-muted-foreground">
+                    Tire uma foto ao Certificado de Matrícula (ou DUA) e preenchemos tudo por si. A foto não fica guardada.
+                  </p>
+                  <DocumentScanButton onScanned={applyScan} className="w-full" />
+                  {scanned && <p className="text-sm text-green-700 dark:text-green-400" role="status">Dados lidos do documento. Confirme abaixo.</p>}
+                </div>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+                  <span className="h-px flex-1 bg-border" />ou escreva os dados<span className="h-px flex-1 bg-border" />
+                </div>
                 <div>
                   <Label htmlFor="ob-plate">Qual é a matrícula?</Label>
                   <div className="mt-1 flex gap-2">
@@ -175,7 +236,6 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
                       id="ob-plate"
                       value={draft.licensePlate}
                       placeholder="12-AB-34"
-                      autoFocus
                       onChange={(e) => set({ licensePlate: formatPlate(e.target.value) })}
                       className="text-lg tracking-wider"
                     />
@@ -188,6 +248,11 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
                   </div>
                   {lookupState === "done" && <p className="mt-1 text-sm text-green-700 dark:text-green-400" role="status">Dados encontrados. Confirme abaixo.</p>}
                   {lookupState === "none" && <p className="mt-1 text-sm text-muted-foreground" role="status">Sem dados para esta matrícula; preencha à mão.</p>}
+                  {era && !scanned && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Matrícula portuguesa atribuída {era.label}. Se o veículo foi importado, pode ser mais antigo.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -224,6 +289,11 @@ export default function OnboardingWizard({ open, onClose }: { open: boolean; onC
                     </Select>
                   </div>
                 </div>
+                {fuelFromCatalog && draft.fuelType && (
+                  <p className="text-xs text-muted-foreground">
+                    Combustível sugerido ({fuelLabel(draft.fuelType)}) a partir de outros {draft.brand} {draft.model} registados. Altere se não for o caso.
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground">Com a data da matrícula sugerimos os prazos do IUC e da inspeção.</p>
               </div>
             )}

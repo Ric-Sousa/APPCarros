@@ -13,3 +13,4 @@ data/
 backups/
 test-results/
 playwright-report/
+*.traineddata

@@ -95,7 +95,10 @@ O Express 5 encaminha os erros das rotas `async` para o `errorHandler`. Por isso
 
 ## Fluxos principais
 
-- **Dados por matrícula:** `GET /api/vehicle-data/:plate` (autenticado, limitado a 20 pedidos / 15 min) → `VEHICLE_API_URL` → `vehicle_api.php` abre o Chrome headless em infomatricula.pt e guarda o resultado em cache na tabela `scraped_vehicles`.
+- **Dados do veículo:** em Portugal não há uma fonte aberta e licenciada de dados por matrícula (os dados estão no IRN, no IMT e na ASF, só acessíveis por protocolo). Por isso:
+  1. **Documento do veículo (principal):** o utilizador fotografa o Certificado de Matrícula/DUA → `POST /api/vehicle-document/scan` → OCR (Tesseract, no próprio servidor) → `server/services/registrationDocument.ts` lê os campos pelos códigos europeus da Diretiva 1999/37/CE (A matrícula, B 1.ª matrícula, D.1 marca, D.3 modelo, E VIN, J categoria, P.1 cilindrada, P.2 kW, P.3 combustível), com alternativas pelo nome do campo e pelo formato do valor. Corrige confusões do OCR na matrícula (Z↔2, O↔0, S↔5…). A imagem é apagada logo a seguir.
+  2. **Escrito à mão:** o formato da matrícula indica a época da matrícula portuguesa (`shared/plates.ts`), e `GET /api/vehicle-catalog` completa cilindrada, potência e combustível com os valores mais comuns de outros veículos iguais.
+  3. **Fornecedor externo (opcional):** com `VEHICLE_API_URL`, `GET /api/vehicle-data/:plate` consulta um serviço de dados por matrícula. O antigo `vehicle_api.php` (scraping do infomatricula.pt) deixou de funcionar: o site passou a exigir um token de acesso, e não deve ser contornado.
 - **OCR:** o recibo é guardado → Tesseract (`por+eng`) ou pdf-parse → extração de fornecedor, total (aceita `1.234,56`) e data (DD/MM/AAAA) → cria a despesa.
 - **Viagens:** `POST` inicia a viagem e `PUT` termina-a. Se `endMileage` for maior que os km atuais, os km do veículo são atualizados.
 - **IoT:** os tópicos `vehicle/{id}/sensor/{nome}` e `vehicle/{id}/device/{nome}` são reemitidos para a sala `vehicle_{id}` como `iot:sensor` / `iot:device`.

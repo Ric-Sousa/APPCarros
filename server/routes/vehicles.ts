@@ -22,6 +22,8 @@ import { predictiveRisk } from '../stats';
 import { getVehicleByLicensePlate } from '../services/vehicleApi';
 import { getImageSuggestions, trackUnsplashUse } from '../services/vehicleImage';
 import { VehicleSpecsService } from '../services/vehicleSpecs';
+import { extractText } from '../services/ocrService';
+import { parseRegistrationDocument } from '../services/registrationDocument';
 
 // Cada consulta de matrícula abre um Chrome headless no serviço PHP
 const plateLimiter = limiter(20, 'consultas de matrícula');
@@ -122,6 +124,32 @@ export function registerVehicleRoutes(app: Express) {
     const data = await getVehicleByLicensePlate(plate);
     if (!data) throw new HttpError(404, `Não foram encontrados dados para a matrícula ${plate}.`);
     res.json(data);
+  });
+
+  // Fotografia do Certificado de Matrícula / DUA → campos do formulário. O ficheiro é apagado logo a seguir.
+  app.post('/api/vehicle-document/scan', requireAuth, limiter(20, 'leituras de documentos'), uploads.document.single('document'), async (req, res) => {
+    const file = req.file;
+    if (!file) throw new HttpError(400, 'Nenhum ficheiro enviado');
+    try {
+      const data = parseRegistrationDocument(await extractText(file.path, file.mimetype));
+      if (!Object.keys(data).length) {
+        throw new HttpError(422, 'Não foi possível ler o documento. Tente uma foto mais nítida, de frente e com boa luz.');
+      }
+      await storage.trackEvent(userId(req), 'document_scanned');
+      res.json(data);
+    } finally {
+      removeUpload(file.filename);
+    }
+  });
+
+  // Dados técnicos mais comuns para marca + modelo (+ ano), a partir dos veículos já registados (sem matrículas nem donos)
+  app.get('/api/vehicle-catalog', requireAuth, async (req, res) => {
+    const q = z.object({
+      brand: z.string().trim().min(1).max(100),
+      model: z.string().trim().min(1).max(100),
+      year: z.coerce.number().int().min(1900).max(2100).optional(),
+    }).parse(req.query);
+    res.json(await storage.catalogSuggestion(q.brand, q.model, q.year));
   });
 
   // ---------- Fotos ----------

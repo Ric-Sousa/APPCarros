@@ -560,3 +560,23 @@ test('feedback, erros do cliente e administração', async () => {
   delete process.env.ADMIN_EMAILS;
   await call('DELETE', `/api/vehicles/${ids.vehicle3}`, 'alice');
 });
+
+test('catálogo de dados técnicos e leitura do documento do veículo', async () => {
+  for (const [i, cc] of [1598, 1598, 1997].entries()) {
+    const r = await call('POST', '/api/vehicles', 'alice', { licensePlate: `CT-0${i}-AA`, brand: 'Mazda', model: 'MX-5', year: 2017, currentMileage: 1, engineDisplacement: cc, fuelType: 'gasoline95' });
+    assert.equal(r.status, 201);
+  }
+  const hit = await call('GET', '/api/vehicle-catalog?brand=mazda&model=mx-5&year=2018', 'alice');
+  assert.equal(hit.status, 200);
+  assert.equal(hit.body.matches, 3);
+  assert.equal(hit.body.engineDisplacement, 1598); // o valor mais frequente
+  assert.equal(hit.body.fuelType, 'gasoline95');
+  assert.equal(hit.body.licensePlate, undefined); // nunca devolve matrículas
+  assert.equal((await call('GET', '/api/vehicle-catalog?brand=mazda&model=mx-5&year=2030', 'alice')).body.matches, 0);
+  assert.equal((await call('GET', '/api/vehicle-catalog?brand=mazda', 'alice')).status, 400);
+
+  assert.equal((await call('POST', '/api/vehicle-document/scan', 'alice', new FormData())).status, 400);
+  const notAllowed = new FormData();
+  notAllowed.append('document', new Blob(['x'], { type: 'text/plain' }), 'x.txt');
+  assert.equal((await call('POST', '/api/vehicle-document/scan', 'alice', notAllowed)).status, 400);
+});

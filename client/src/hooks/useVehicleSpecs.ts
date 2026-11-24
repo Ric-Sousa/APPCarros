@@ -70,3 +70,27 @@ export async function fetchOilInterval(oilBrand: string, vehicleBrand: string, v
     return null;
   }
 }
+
+export interface CatalogSuggestion {
+  matches: number;
+  engineDisplacement?: number;
+  powerKW?: number;
+  powerCV?: number;
+  fuelType?: string;
+  vehicleCategory?: string;
+}
+
+/** Dados técnicos mais comuns para marca + modelo (+ ano), a partir dos veículos já registados na app. */
+export function useCatalogSuggestion(brand: string, model: string, year?: number | string) {
+  // debounce de um texto (um objeto novo a cada render nunca estabilizava)
+  const key = useDebounced([brand.trim(), model.trim(), Number(year) || ''].join('|'), 600);
+  const [b, m, y] = key.split('|');
+  const q = { brand: b, model: m, year: y ? Number(y) : undefined };
+  const { data } = useQuery<CatalogSuggestion>({
+    queryKey: ['/api/vehicle-catalog', q.brand, q.model, q.year],
+    queryFn: () => get<CatalogSuggestion>(`/api/vehicle-catalog?${new URLSearchParams({ brand: q.brand, model: q.model, ...(q.year ? { year: String(q.year) } : {}) })}`),
+    enabled: q.brand.length > 1 && q.model.length > 0,
+    staleTime: 10 * 60 * 1000,
+  });
+  return data?.matches ? data : undefined;
+}

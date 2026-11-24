@@ -10,7 +10,7 @@ Todo o trabalho de código da avaliação abaixo está feito e testado. Testes: 
 | B2 | Recuperar palavra-passe, confirmar email | ✅ Tokens de uso único em hash (1 h / 48 h), aviso na app até confirmar | `server/routes/auth.ts`, páginas `/recuperar`, `/repor-palavra-passe`, `/verificar-email` |
 | B3 | Sessão que não expira a cada hora | ✅ Acesso de 15 min em memória + refresh rotativo em cookie `httpOnly`, "manter sessão" 30 dias, sessões por dispositivo; token fora do `localStorage` | `server/session.ts`, `client/src/lib/apiUtils.ts` |
 | B4 | RGPD e documentos legais | 🟡 Código feito: exportar dados, eliminar conta, aceitação dos termos guardada, páginas de privacidade e termos (rascunho), registo de tratamentos (modelo), Livro de Reclamações no rodapé. **Falta o jurista** | `/privacidade`, `/termos`, `docs/legal/` |
-| B5 | Fonte de dados por matrícula | ⏸️ Pendente (negocial). Sem `VEHICLE_API_URL` a consulta desliga-se e o assistente funciona com preenchimento manual + prazos calculados | — |
+| B5 | Fonte de dados por matrícula | ✅ Resolvido sem depender de terceiros: foto do Certificado de Matrícula/DUA lida por OCR no servidor (todos os campos do formulário), época pela matrícula e sugestões técnicas pelo modelo. Não há fornecedor licenciado conhecido; o scraping do infomatricula deixou de funcionar e não deve ser contornado. ⏸️ Mais tarde: pedir ao IMT/IRN um protocolo de acesso aos dados técnicos | `server/services/registrationDocument.ts` |
 | B6 | Sem demonstrações à vista | ✅ IoT escondido (`FEATURE_IOT`), preços reais da DGEG, a comparação EV continua marcada como estimativa | |
 | B7 | Operação | 🟡 Código feito: S3 opcional, Sentry opcional, `npm run backup`, `/api/health`, HSTS, encerramento ordenado. **Falta infraestrutura**: HTTPS, staging, monitor de uptime, agendar backups | `server/files.ts`, `server/monitoring.ts`, `scripts/backup.ts` |
 | B8 | CI e migrações | ✅ GitHub Actions (tipos, testes, audit, build, MySQL/PostgreSQL/SQL Server, Playwright), Dependabot, migrações de dados versionadas | `.github/`, `server/migrations.ts` |
@@ -43,7 +43,7 @@ Todo o trabalho de código da avaliação abaixo está feito e testado. Testes: 
 | **AT / faturação** | Ligar um software de faturação certificado pela AT (InvoiceXpress, Moloni, Vendus…) ao webhook do Stripe, para emitir a fatura de cada pagamento. Confirmar o IVA (OSS se houver clientes noutros países da UE). |
 | **Jurista** | Rever a política de privacidade, os termos, o registo de tratamentos e os prazos de conservação; preencher [NOME DA EMPRESA], [NIF] e [MORADA]; DPA com o alojamento, o email, o Stripe e o Sentry; procedimento de violação de dados. |
 | **Livro de Reclamações Eletrónico** | Registar a empresa em livroreclamacoes.pt (a ligação já está no rodapé). |
-| **Dados por matrícula** | Contrato com um fornecedor licenciado, ou manter desligado (B5). |
+| **Dados por matrícula** | Opcional: pedir ao IMT/IRN um protocolo de acesso aos dados técnicos (sem dados do dono), ou parceria com quem já tem acesso (seguradora, comparador). A app já funciona sem isto (B5). |
 | **DGEG** | Confirmar por escrito que os preços podem ser usados num serviço comercial (já citamos a fonte e mostramos a data de cada preço). |
 | **APIs externas** | Aprovação de produção do Unsplash; plano do OpenRouteService; condições comerciais do OpenWeather e do OpenChargeMap; não usar o Nominatim público em produção com volume. |
 | **Marca** | Domínio, registo no INPI, logótipo e ícones definitivos (os atuais são provisórios). |

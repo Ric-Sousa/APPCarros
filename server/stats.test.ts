@@ -141,3 +141,84 @@ test('emails: o HTML escapa o conteúdo', async () => {
   assert.ok(html.includes('&lt;script&gt;'));
   assert.ok(text.includes('https://x.pt/?a=1&b=2'));
 });
+
+test('documento do veículo: lê os campos pelos códigos europeus (Certificado de Matrícula / DUA)', async () => {
+  const { parseRegistrationDocument } = await import('./services/registrationDocument');
+  const text = [
+    'CERTIFICADO DE MATRÍCULA',
+    '(A) Matrícula 45-XZ-12',
+    '(B) Data da primeira matrícula 15/03/2016',
+    'D.1 Marca RENAULT',
+    'D.2 Tipo BH',
+    'D.3 Denominação comercial CLIO',
+    '(E) N.º de identificação VF1RH000555123456',
+    'J Categoria M1',
+    'P.1 Cilindrada 1461 cm3',
+    'P.2 Potência 66 kW',
+    'P.3 Combustível GASÓLEO',
+    'Emitido em 02/05/2021',
+  ].join('\n');
+  assert.deepEqual(parseRegistrationDocument(text), {
+    licensePlate: '45-XZ-12',
+    registrationDate: '2016-03-15',
+    year: 2016,
+    brand: 'Renault',
+    model: 'CLIO',
+    vin: 'VF1RH000555123456',
+    vehicleCategory: 'Ligeiro de passageiros',
+    engineDisplacement: 1461,
+    powerKW: 66,
+    powerCV: 90,
+    fuelType: 'diesel',
+  });
+});
+
+test('documento do veículo: tolera o ruído do OCR (códigos e rótulos ilegíveis, valor na linha seguinte)', async () => {
+  const { parseRegistrationDocument } = await import('./services/registrationDocument');
+  const text = [
+    'REPUBLICA PORTUGUESA | DOCUMENTO UNICO AUTOMOVEL',
+    'BV 51 VH',
+    'Data da 1.ª matrícula',
+    '12-06-2007',
+    'D1 SUZUKI',
+    'D3',
+    'GSX-R 600',
+    'quadro JS1CE111200123456',
+    'L3e',
+    '599 cm³   92 kw',
+    'Gasolina',
+  ].join('\n');
+  const d = parseRegistrationDocument(text);
+  assert.equal(d.licensePlate, 'BV-51-VH');
+  assert.equal(d.registrationDate, '2007-06-12');
+  assert.equal(d.brand, 'Suzuki');
+  assert.equal(d.model, 'GSX-R 600');
+  assert.equal(d.vin, 'JS1CE111200123456');
+  assert.equal(d.vehicleCategory, 'Motociclo');
+  assert.equal(d.engineDisplacement, 599);
+  assert.equal(d.powerKW, 92);
+  assert.equal(d.fuelType, 'gasoline95');
+});
+
+test('documento do veículo: texto sem dados do veículo não inventa campos', async () => {
+  const { parseRegistrationDocument } = await import('./services/registrationDocument');
+  assert.deepEqual(parseRegistrationDocument('Fatura n.º 123\nTotal 45,90 EUR\nObrigado pela preferência'), {});
+});
+
+test('época da matrícula pelo formato', async () => {
+  const { plateEra } = await import('@shared/plates');
+  assert.equal(plateEra('AB-12-34')?.to, 1992);
+  assert.deepEqual([plateEra('12-34-AB')?.from, plateEra('12-34-AB')?.to], [1992, 2005]);
+  assert.deepEqual([plateEra('12-AB-34')?.from, plateEra('12-AB-34')?.to], [2005, 2020]);
+  assert.equal(plateEra('bv-51-vh')?.from, 2020);
+  assert.equal(plateEra('123-AB'), undefined);
+});
+
+test('documento do veículo: corrige confusões do OCR na matrícula (Z↔2, O↔0, S↔5)', async () => {
+  const { parseRegistrationDocument } = await import('./services/registrationDocument');
+  assert.equal(parseRegistrationDocument('(A) Matrícula 45-x2-12').licensePlate, '45-XZ-12');
+  assert.equal(parseRegistrationDocument('(A) Matrícula A0-1O-SB').licensePlate, 'AO-10-SB');
+  assert.equal(parseRegistrationDocument('(A) Matrícula 5S AB 12').licensePlate, '55-AB-12'); // SS-AB-12 não é um formato válido
+  // fora do campo A não se corrige nada (evita matrículas inventadas a partir de outro texto)
+  assert.equal(parseRegistrationDocument('Total 45 x2 12').licensePlate, undefined);
+});

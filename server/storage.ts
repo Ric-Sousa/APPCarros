@@ -452,6 +452,28 @@ export class Storage {
   }
 
   /** Compara o veículo com os veículos da mesma marca/modelo de todos os utilizadores (só médias agregadas). */
+  /** Valores técnicos mais frequentes para marca + modelo (± 1 ano). Só dados técnicos, nunca matrículas nem donos. */
+  async catalogSuggestion(brand: string, model: string, year?: number) {
+    let q = db.selectFrom('vehicles').select(['engine_displacement', 'power_kw', 'power_cv', 'fuel_type', 'vehicle_category'])
+      .where(sql`lower(brand)`, '=', brand.toLowerCase())
+      .where(sql`lower(model)`, '=', model.toLowerCase());
+    if (year) q = q.where('year', '>=', year - 1).where('year', '<=', year + 1);
+    const rows = await limitRows(q, 500).execute();
+    const mode = <T>(values: (T | null | undefined)[]) => {
+      const counts = new Map<T, number>();
+      for (const v of values) if (v !== null && v !== undefined && v !== '' && v !== 0) counts.set(v, (counts.get(v) ?? 0) + 1);
+      return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    };
+    return {
+      matches: rows.length,
+      engineDisplacement: mode(rows.map((r) => r.engine_displacement as number | null)),
+      powerKW: mode(rows.map((r) => r.power_kw as number | null)),
+      powerCV: mode(rows.map((r) => r.power_cv as number | null)),
+      fuelType: mode(rows.map((r) => r.fuel_type as string | null)),
+      vehicleCategory: mode(rows.map((r) => r.vehicle_category as string | null)),
+    };
+  }
+
   async getVehicleComparison(vehicle: Vehicle) {
     // ponytail: estatísticas veículo a veículo; passar para uma agregação SQL se houver milhares de veículos iguais
     const similar = await limitRows(db.selectFrom('vehicles').select('id')

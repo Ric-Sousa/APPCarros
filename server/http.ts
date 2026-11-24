@@ -130,9 +130,9 @@ export const uploads = {
   vehiclePhoto: uploader(['image/jpeg', 'image/png', 'image/webp'], 5, () => 'vehicle'),
 };
 
-/** Apaga um ficheiro de uploads/. Só aceita URLs "/uploads/<nome simples>" (sem pastas nem ".."). */
+/** Apaga um ficheiro de uploads/. Aceita "/uploads/<nome simples>" ou só o nome (sem pastas nem ".."). */
 export function removeUpload(fileUrl: string) {
-  const match = /^\/uploads\/([A-Za-z0-9._-]+)$/.exec(fileUrl);
+  const match = /^(?:\/uploads\/)?([A-Za-z0-9._-]+)$/.exec(fileUrl);
   if (!match || match[1].startsWith('.')) return;
   fs.rm(path.join(UPLOAD_DIR, match[1]), { force: true }, () => {});
   void deleteRemote(match[1]);

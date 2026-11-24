@@ -13,7 +13,7 @@
 | Partilha | Convidar condutores (família, empresa) para um veículo | BD + email |
 | Planos | Grátis (1 veículo), Premium e Empresas, com pagamentos Stripe | Stripe |
 | Relatórios | Livro de revisões para imprimir/PDF; relatório da frota em CSV | BD |
-| Veículos | CRUD, consulta de dados por matrícula, foto automática ou à escolha (com o ano certo quando possível), foto própria | BD + serviço de matrículas + Wikimedia Commons + Unsplash |
+| Veículos | CRUD; dados preenchidos a partir de uma foto do Certificado de Matrícula/DUA (OCR local); sugestões técnicas pelo modelo; foto automática ou à escolha (com o ano certo quando possível), foto própria | BD + OCR + Wikimedia Commons + Unsplash |
 | Manutenção | Histórico, marcações, alertas automáticos (óleo e pneus por km; inspeção, IUC e seguro por data), risco preditivo | BD |
 | Combustível | Abastecimentos (criar/editar/apagar), consumo, postos mais baratos por perto com preços oficiais | BD + DGEG |
 | Despesas | Registo manual e OCR de recibos (imagem/PDF) | BD + Tesseract/pdf-parse |
@@ -98,7 +98,7 @@ O build não precisa da base de dados. O servidor responde em `GET /api/health` 
 | `PORT` | Não | Porta HTTP (por omissão `5000`) |
 | `CORS_ORIGINS` | Não | Origens permitidas, separadas por vírgulas (a própria app é sempre permitida, mesmo por IP na rede local) |
 | `TRUST_PROXY` | Em produção atrás de proxy | Número de proxies (ex.: `1`) ou `true`. Sem isto, o limite de tentativas de login trata todos os clientes como um só |
-| `VEHICLE_API_URL` | Não | URL do `vehicle_api.php` (deve ser HTTPS). Sem ele, a consulta de matrícula fica desligada |
+| `VEHICLE_API_URL` | Não | Serviço externo de dados por matrícula (HTTPS). Sem ele, o botão de consulta não aparece e os dados vêm da foto do documento. O antigo `vehicle_api.php` já não funciona |
 | `VEHICLE_API_KEY` | Recomendado | Segredo partilhado com o `vehicle_api.php` (definir o mesmo valor no servidor PHP) |
 | `UNSPLASH_ACCESS_KEY` | Não | Fotos do Unsplash nas sugestões (o Wikimedia Commons não precisa de chave) |
 | `OPENCHARGEMMAP_API_KEY` | Não | Postos de carregamento EV |

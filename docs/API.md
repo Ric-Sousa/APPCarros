@@ -82,6 +82,8 @@ Base: `http://localhost:5000`. Corpo e resposta em JSON, exceto onde se indica `
 | GET | `/api/stats` | 🔒 | `{ totalVehicles, totalAlerts, urgentAlerts, monthlyKms }` |
 | GET | `/api/stats/fleet-comparison` | 🔒 | Comparação entre os veículos do utilizador |
 | GET | `/api/vehicle-data/:licensePlate` | 🔒 | Dados por matrícula com os nomes do formulário: `{ licensePlate, brand?, model?, year?, registrationDate?, fuelType?, powerCV?, powerKW?, engineDisplacement?, iucCategory?, certifyingEntity?, vehicleCategory?, origin?, inspectionDue?, insuranceDue? }`. `404` sem dados, `502` se o serviço falhar, `503` sem `VEHICLE_API_URL`. 20 pedidos / 15 min |
+| POST | `/api/vehicle-document/scan` | 🔒 | multipart `document` (foto JPEG/PNG/WEBP ou PDF do Certificado de Matrícula/DUA, ≤10 MB) → `{ licensePlate?, registrationDate?, year?, brand?, model?, vin?, vehicleCategory?, engineDisplacement?, powerKW?, powerCV?, fuelType? }`. O ficheiro é apagado logo a seguir. `422` se não conseguir ler nada. 20 / 15 min |
+| GET | `/api/vehicle-catalog?brand=&model=&year=` | 🔒 | Dados técnicos mais frequentes entre os veículos registados com a mesma marca e modelo (± 1 ano): `{ matches, engineDisplacement?, powerKW?, powerCV?, fuelType?, vehicleCategory? }`. Nunca devolve matrículas nem donos |
 | GET | `/api/vehicle-specs/:brand/:model` | 🔒 | Recomendações de óleo e pneus |
 | GET | `/api/autocomplete/:type?q=` | 🔒 | `type`: `oil` \| `tire` \| `both` |
 | POST | `/api/oil-interval` | 🔒 | `{ oilBrand, vehicleBrand, vehicleModel }` |

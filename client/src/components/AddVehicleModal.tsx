@@ -11,7 +11,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { VehicleRecommendationsCard } from "@/components/VehicleRecommendationsCard";
-import { fetchOilInterval } from "@/hooks/useVehicleSpecs";
+import { fetchOilInterval, useCatalogSuggestion } from "@/hooks/useVehicleSpecs";
+import { useConfig } from "@/hooks/useConfig";
+import { plateEra } from "@shared/plates";
+import DocumentScanButton, { type ScannedVehicle } from "@/components/DocumentScanButton";
 import VehicleRegistrationFields from "@/components/VehicleRegistrationFields";
 import VehicleDatesFields from "@/components/VehicleDatesFields";
 import VehiclePhotoField from "@/components/VehiclePhotoField";
@@ -94,6 +97,35 @@ export default function AddVehicleModal({ isOpen, onClose }: AddVehicleModalProp
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues });
   const brand = useWatch({ control: form.control, name: "brand" });
   const model = useWatch({ control: form.control, name: "model" });
+  const year = useWatch({ control: form.control, name: "year" });
+  const licensePlate = useWatch({ control: form.control, name: "licensePlate" });
+  const plateLookup = useConfig()?.features.plateLookup ?? false;
+  const era = licensePlate?.length === 8 ? plateEra(licensePlate) : undefined;
+
+  // Documento do veículo: os valores lidos substituem o que estiver escrito (é a fonte mais fiável)
+  const applyScan = (data: ScannedVehicle) => {
+    const date = data.registrationDate?.split("-").reverse().join("/");
+    const values: Partial<FormValues> = {
+      licensePlate: data.licensePlate, brand: data.brand, model: data.model, year: data.year, registrationDate: date,
+      fuelType: data.fuelType, vehicleCategory: data.vehicleCategory,
+      engineDisplacement: data.engineDisplacement, powerKW: data.powerKW, powerCV: data.powerCV,
+    };
+    for (const [key, value] of Object.entries(values)) {
+      if (value !== undefined) form.setValue(key as keyof FormValues, value as never, { shouldValidate: true });
+    }
+  };
+
+  // Escrito à mão: completa os dados técnicos vazios com os mais comuns de outros veículos iguais
+  const catalog = useCatalogSuggestion(brand ?? "", model ?? "", year);
+  useEffect(() => {
+    if (!catalog) return;
+    const current = form.getValues();
+    const fill = { fuelType: catalog.fuelType, engineDisplacement: catalog.engineDisplacement, powerKW: catalog.powerKW, powerCV: catalog.powerCV, vehicleCategory: catalog.vehicleCategory };
+    for (const [key, value] of Object.entries(fill)) {
+      const k = key as keyof FormValues;
+      if (value !== undefined && value !== null && !current[k]) form.setValue(k, value as never);
+    }
+  }, [catalog, form]);
 
   const createVehicleMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => post("/api/vehicles", data),
@@ -167,7 +199,7 @@ export default function AddVehicleModal({ isOpen, onClose }: AddVehicleModalProp
       <DialogContent className="max-w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>Adicionar Veículo</DialogTitle>
-          <DialogDescription>Escreva a matrícula para preencher os dados automaticamente.</DialogDescription>
+          <DialogDescription>Fotografe o documento do veículo ou preencha os dados.</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -184,6 +216,13 @@ export default function AddVehicleModal({ isOpen, onClose }: AddVehicleModalProp
                 })}
                 className="space-y-6"
               >
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Tire uma foto ao Certificado de Matrícula (ou DUA) e preenchemos os dados. A foto não fica guardada.
+                  </p>
+                  <DocumentScanButton onScanned={applyScan} className="w-full" />
+                </div>
+
                 <VehiclePhotoField form={form} />
 
                 <FormField
@@ -199,12 +238,17 @@ export default function AddVehicleModal({ isOpen, onClose }: AddVehicleModalProp
                           onChange={(e) => {
                             const formatted = formatLicensePlate(e.target.value);
                             field.onChange(formatted);
-                            if (formatted.length === 8) fetchVehicleData(formatted);
+                            if (formatted.length === 8 && plateLookup) fetchVehicleData(formatted);
                           }}
                           onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                           data-testid="input-license-plate"
                         />
                       </FormControl>
+                      {era && (
+                        <p className="text-xs text-muted-foreground">
+                          Matrícula portuguesa atribuída {era.label}. Se o veículo foi importado, pode ser mais antigo.
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
